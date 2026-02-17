@@ -12,6 +12,7 @@ import { analyzeComponent, formatAnalysisResult } from './tools/analyze.js';
 import { visualDiffComponents, formatVisualDiffResult, cleanup } from './tools/visual-diff.js';
 import { getFigmaSpecs, validateDesignImplementation, formatFigmaSpecsResult } from './tools/figma.js';
 import { reviewBranch, formatBranchReviewResult } from './tools/branch-review.js';
+import { validateAndFix, formatAutoFixResult } from './tools/auto-fix.js';
 
 // Define the MCP tools
 const TOOLS: Tool[] = [
@@ -173,6 +174,40 @@ const TOOLS: Tool[] = [
         }
       },
       required: ['repoPath']
+    }
+  },
+  {
+    name: 'validate_and_fix',
+    description: 'Validate a React component against Figma specs and generate auto-fix instructions. If the component does not match the design, returns a detailed prompt with exact Tailwind/CSS changes needed. Use this to automatically fix design discrepancies.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        figmaUrl: {
+          type: 'string',
+          description: 'Full Figma URL to the design component'
+        },
+        fileKey: {
+          type: 'string',
+          description: 'Figma file key (alternative to figmaUrl)'
+        },
+        nodeId: {
+          type: 'string',
+          description: 'Figma node ID to compare against'
+        },
+        figmaToken: {
+          type: 'string',
+          description: 'Figma personal access token (required)'
+        },
+        componentFile: {
+          type: 'string',
+          description: 'Path to the React component file to validate and fix'
+        },
+        tolerance: {
+          type: 'number',
+          description: 'Pixel tolerance for spacing comparisons (default: 2)'
+        }
+      },
+      required: ['figmaToken', 'componentFile']
     }
   }
 ];
@@ -446,6 +481,72 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
               text: formatted
             }
           ]
+        };
+      }
+
+      case 'validate_and_fix': {
+        const input = args as {
+          figmaUrl?: string;
+          fileKey?: string;
+          nodeId?: string;
+          figmaToken: string;
+          componentFile: string;
+          tolerance?: number;
+        };
+
+        if (!input.figmaToken) {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: 'Error: figmaToken is required'
+              }
+            ],
+            isError: true
+          };
+        }
+
+        if (!input.componentFile) {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: 'Error: componentFile is required'
+              }
+            ],
+            isError: true
+          };
+        }
+
+        if (!input.figmaUrl && !input.fileKey) {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: 'Error: Either figmaUrl or fileKey is required'
+              }
+            ],
+            isError: true
+          };
+        }
+
+        const result = await validateAndFix(input);
+        const formatted = formatAutoFixResult(result);
+
+        // If fixes are needed, the prompt instructs the agent to apply them
+        return {
+          content: [
+            {
+              type: 'text',
+              text: formatted
+            }
+          ],
+          // Mark as needing action if fixes are required
+          _meta: result.needsFix ? {
+            action_required: true,
+            fixes_count: result.fixes.length,
+            validation_score: result.validationScore
+          } : undefined
         };
       }
 

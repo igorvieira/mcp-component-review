@@ -167,6 +167,54 @@ review_branch({
 - Visual diffs for modified components
 - Figma validation scores
 
+### `validate_and_fix`
+
+Validate a component and get auto-fix instructions. If the component doesn't match Figma, returns exact Tailwind/CSS changes needed.
+
+```typescript
+validate_and_fix({
+  figmaUrl: "https://www.figma.com/file/ABC123/Design?node-id=1:2",
+  figmaToken: "figd_xxxxx",
+  componentFile: "/path/to/Button.tsx"
+})
+```
+
+**Output (when fixes needed):**
+```markdown
+🔧 **AUTO-FIX REQUIRED** for `src/Button.tsx`
+
+Current design compliance: **62%**
+
+## Required Changes
+
+### 🔴 Missing (High Priority)
+- **gap**: Add `gap-2`
+  - Expected: `8px`
+
+### 🟡 Mismatches (Medium Priority)
+- **background**: Change to `bg-green-500`
+  - Current: `bg-green-600`
+  - Expected: `#22C55E`
+- **font-size**: Change to `text-base`
+  - Current: `text-lg`
+  - Expected: `16px`
+
+## Instructions
+
+1. Open `src/Button.tsx`
+2. Find the className or styled-components styles
+3. Apply the following Tailwind class changes:
+
+```
+Add/Replace: gap-2 bg-green-500 text-base
+```
+
+4. Save the file
+5. Run validation again to confirm compliance
+```
+
+This output is designed to be directly actionable by an AI agent to automatically fix the issues.
+
 ## Getting a Figma Token
 
 1. Go to Figma → Settings → Account
